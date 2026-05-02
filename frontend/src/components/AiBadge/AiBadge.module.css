@@ -1,0 +1,40 @@
+/* AiBadge — displays AI analysis results for a receipt */
+
+.badge {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.6rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--color-text);
+}
+
+.invalid {
+  border-color: var(--color-danger);
+  background: rgba(239, 68, 68, 0.1);
+}
+
+.fraudWarning {
+  color: var(--color-warning);
+  background: rgba(245, 158, 11, 0.15);
+}
+
+.validChip {
+  color: var(--color-success);
+}
+
+.invalidChip {
+  color: var(--color-danger);
+}

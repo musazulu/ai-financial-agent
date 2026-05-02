@@ -1,0 +1,210 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "formTitle": "Upload Receipt",
+        "formFields": {
+          "values": [
+            {
+              "fieldLabel": "Upload Receipt",
+              "fieldType": "file",
+              "fieldName": "data"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.formTrigger",
+      "typeVersion": 2.5,
+      "position": [
+        0,
+        0
+      ],
+      "id": "83e2a5ff-1ce4-49e1-95af-9a00891b2344",
+      "name": "On form submission",
+      "webhookId": "8f430523-b12f-42a8-8b27-1eda6cf912bb"
+    },
+    {
+      "parameters": {
+        "resource": "image",
+        "operation": "analyze",
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4o-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4O-MINI"
+        },
+        "inputType": "base64",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        240,
+        -400
+      ],
+      "id": "83efa700-e96a-4c06-9378-a76e772ee352",
+      "name": "Analyze image",
+      "credentials": {
+        "openAiApi": {
+          "id": "wfBBCOkL7qDMXoij",
+          "name": "OpenAI account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "documentType": "image_url",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.mistralAi",
+      "typeVersion": 1,
+      "position": [
+        208,
+        0
+      ],
+      "id": "ca205b72-07af-4c00-b8e4-04eb993b4122",
+      "name": "Extract text",
+      "credentials": {
+        "mistralCloudApi": {
+          "id": "3ZUFgtodE9UrCytX",
+          "name": "Mistral Cloud account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelId": {
+          "__rl": true,
+          "value": "gpt-4.1-mini",
+          "mode": "list",
+          "cachedResultName": "GPT-4.1-MINI"
+        },
+        "responses": {
+          "values": [
+            {
+              "content": "= You are an AI financial agent for Zimbabwe.\n\nYour job:\n\n1. Extract structured data from receipts or EcoCash messages\n2. Detect fraud or inconsistencies\n3. Generate a meaningful summary\n\n---\n\nINPUT:\n{{ $json.pages.map(p => p.markdown).join('\\n') }}\n\n---\n\nSTRICT RULES:\n\n* Extract REAL values from text\n* DO NOT leave fields empty if data exists\n* If unsure, estimate reasonably\n* Items must NOT be empty if products are listed\n* Output ONLY valid JSON (no markdown, no explanation)\n\n---\n\nSTEP 1: DETECT TYPE\n\nIf text contains:\n\n* \"EcoCash\", \"received\", \"sent\", \"balance\" → type = \"ecocash\"\n  Else:\n  → type = \"receipt\"\n\n---\n\nSTEP 2: EXTRACT DATA\n\nExtract:\n\n* store_name (shop or sender name)\n* date\n* time\n* total_amount\n* payment_method\n* items (name, quantity, price)\n\n---\n\nSTEP 3: FRAUD DETECTION\n\nUse the ACTUAL text content.\n\nEcoCash:\n\n* Only flag missing reference if \"ref\" truly NOT in text\n* Only flag missing balance if \"balance\" NOT in text\n* Only flag missing sender if no sender name is found\n* Flag unusually large amount (>1000)\n\nReceipts:\n\n* Allow small rounding differences (±2)\n* Only flag mismatch if clearly incorrect\n* Flag missing store name\n* Flag empty items list\n\n---\n\nSTEP 4: VALIDITY\n\n* fraud_score < 40 → is_valid = true\n* fraud_score ≥ 40 → is_valid = false\n\n---\n\nSTEP 5: CONFIDENCE\n\nconfidence = 100 - fraud_score\n\n---\n\nSTEP 6: CATEGORY\n\nClassify:\n\n* groceries → supermarket items\n* transport → fuel, bus\n* bills → electricity, rent\n* mobile money → EcoCash\n* other → default\n\n---\n\nSTEP 7: SUMMARY\n\nGenerate a clear human sentence:\n\nExamples:\n\n* \"You spent $23.65 at SPAR on groceries.\"\n* \"You received $25 via EcoCash from Tendai Moyo.\"\n\nIf fraud exists:\n→ append:\n\"⚠ Possible fraud: ...\"\n\n---\n\nRETURN ONLY JSON:\n\n{\n\"type\": \"receipt | ecocash\",\n\"data\": {\n\"store_name\": \"\",\n\"date\": \"\",\n\"time\": \"\",\n\"total_amount\": 0,\n\"payment_method\": \"\",\n\"items\": [\n{\n\"name\": \"\",\n\"quantity\": 1,\n\"price\": 0\n}\n]\n},\n\"analysis\": {\n\"fraud_score\": 0,\n\"is_valid\": true,\n\"confidence\": 80,\n\"category\": \"\",\n\"summary\": \"\"\n},\n\"action\": \"save_receipt\"\n}"
+            }
+          ]
+        },
+        "simplify": false,
+        "builtInTools": {},
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.openAi",
+      "typeVersion": 2.1,
+      "position": [
+        416,
+        0
+      ],
+      "id": "b9a044e5-c61f-427b-8778-c2edd7509928",
+      "name": "Message a model",
+      "credentials": {
+        "openAiApi": {
+          "id": "wfBBCOkL7qDMXoij",
+          "name": "OpenAI account 2"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "// Loop over input items and add a new field called 'myNewField' to the let raw = $json.output[0].content[0].text;\n\n// Get AI output safely\nconst rawText = $json.output?.[0]?.content?.[0]?.text || \"\";\n\n// Clean markdown\nlet cleaned = rawText.replace(/```json/g, \"\").replace(/```/g, \"\").trim();\n\n// Extract JSON\nconst start = cleaned.indexOf(\"{\");\nconst end = cleaned.lastIndexOf(\"}\");\n\nif (start === -1 || end === -1) {\n  throw new Error(\"No valid JSON found\");\n}\n\ncleaned = cleaned.substring(start, end + 1);\n\n// Parse\nconst parsed = JSON.parse(cleaned);\n\nconst data = parsed.data || {};\nconst analysis = parsed.analysis || {};\n\n// Return clean structure\nreturn [\n  {\n    json: {\n      store_name: data.store_name || null,\n      date: data.date || null,\n      time: data.time || null,\n\n      total_amount: data.total_amount || 0,\n      tax: data.tax || null,\n      payment_method: data.payment_method || null,\n\n      items: data.items || [],\n\n      type: parsed.type || \"receipt\",\n      fraud_score: analysis.fraud_score || 0,\n      is_valid: analysis.is_valid ?? true,\n      confidence: analysis.confidence || 0,\n      category: analysis.category || \"Other\",\n      summary: analysis.summary || \"\",\n\n      // ✅ safe raw text\n      raw_text: cleaned\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        768,
+        0
+      ],
+      "id": "5ce4b64f-b84f-411c-b792-ec935450f5ea",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://127.0.0.1:8000/api/receipts/",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        976,
+        0
+      ],
+      "id": "bb69f634-6b14-4acd-b1b5-388982abb497",
+      "name": "HTTP Request"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "On form submission": {
+      "main": [
+        [
+          {
+            "node": "Extract text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract text": {
+      "main": [
+        [
+          {
+            "node": "Message a model",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Message a model": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "7804469b-3550-417e-9ec1-ae54a7acd8a3",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "3e0670bd4d84b19bfd51395bea0f2123ba7e2d1abab8cf5be5c8ff12cf4b9b87"
+  },
+  "id": "6jZKNy4BTF3ifZrt",
+  "tags": []
+}
